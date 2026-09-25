@@ -120,15 +120,21 @@ If page content is unavailable, infer cautiously from the URL/platform and say s
 Give 3-5 short, practical suggestions in simple English. Keep every string concise.`,
       prompt: `${source}\n\n${fetchNote === "blocked" ? "Note: page text could not be read." : ""}`,
       output: Output.object({ schema: ResultSchema }),
-      providerOptions: {
-        openai: {
-          forceReasoning: true,
-          reasoningEffort: "low",
-          reasoningSummary: "auto",
-          store: false,
-          include: ["reasoning.encrypted_content"],
-        },
-      },
+      // Reasoning options only apply to the gateway model; a plain OpenAI
+      // key with e.g. gpt-4o-mini does not accept them.
+      ...(customKey
+        ? {}
+        : {
+            providerOptions: {
+              openai: {
+                forceReasoning: true,
+                reasoningEffort: "low",
+                reasoningSummary: "auto",
+                store: false,
+                include: ["reasoning.encrypted_content"],
+              },
+            },
+          }),
     });
 
     return await result.output;
