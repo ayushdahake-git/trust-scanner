@@ -68,9 +68,7 @@ export const scanListing = createServerFn({ method: "POST" })
     const key = customKey || process.env["LOVABLE_API_KEY"];
     if (!key)
       throw new Error(
-        customKey === undefined && process.env["LOVABLE_API_KEY"] === undefined
-          ? "No AI key found. Create a .env file with OPENAI_API_KEY=sk-... (your own OpenAI key)."
-          : "AI is not configured yet.",
+        "No AI key found. Create a .env file in the project folder with: OPENAI_API_KEY=sk-... (your own OpenAI key).",
       );
 
     let source = data.value;
