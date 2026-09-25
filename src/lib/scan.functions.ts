@@ -62,8 +62,14 @@ function stripHtml(html: string) {
 export const scanListing = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => ScanInput.parse(input))
   .handler(async ({ data }): Promise<ScanResult> => {
-    const key = process.env["LOVABLE_API_KEY"];
-    if (!key) throw new Error("AI is not configured yet.");
+    // Custom key (for running the downloaded ZIP locally) wins if present,
+    // otherwise fall back to the Lovable AI Gateway key (preview/published app).
+    const customKey = process.env["OPENAI_API_KEY"];
+    const key = customKey || process.env["LOVABLE_API_KEY"];
+    if (!key)
+      throw new Error(
+        "No AI key found. Create a .env file in the project folder with: OPENAI_API_KEY=sk-... (your own OpenAI key).",
+      );
 
     let source = data.value;
     let fetchNote = "";
@@ -90,15 +96,20 @@ export const scanListing = createServerFn({ method: "POST" })
       }
     }
 
-    const lovable = createOpenAI({
-      baseURL: "https://ai.gateway.lovable.dev/v1",
-      apiKey: key,
-      headers: { "Lovable-API-Key": key, "X-Lovable-AIG-SDK": "vercel-ai-sdk" },
-      fetch: createRunIdFetch(),
-    });
+    const modelId = process.env["OPENAI_MODEL"] || "gpt-4o-mini";
+    const baseUrl = process.env["OPENAI_BASE_URL"] || "https://api.openai.com/v1";
+
+    const ai = customKey
+      ? createOpenAI({ baseURL: baseUrl, apiKey: key })
+      : createOpenAI({
+          baseURL: "https://ai.gateway.lovable.dev/v1",
+          apiKey: key,
+          headers: { "Lovable-API-Key": key, "X-Lovable-AIG-SDK": "vercel-ai-sdk" },
+          fetch: createRunIdFetch(),
+        });
 
     const result = streamText({
-      model: lovable.responses("openai/gpt-6-astra"),
+      model: customKey ? ai(modelId) : ai.responses("openai/gpt-6-astra"),
       system: `You are a consumer-protection analyst for Indian and global e-commerce (Amazon, Flipkart, Meesho, Myntra, Ajio, AliExpress, Shopify stores).
 Analyse the supplied product listing / review text for:
 1. Fake or incentivised review signals (repetitive phrasing, generic 5-star bursts, unverified purchases, review count vs rating mismatch, seller-farmed language, translated-sounding text).
@@ -109,15 +120,21 @@ If page content is unavailable, infer cautiously from the URL/platform and say s
 Give 3-5 short, practical suggestions in simple English. Keep every string concise.`,
       prompt: `${source}\n\n${fetchNote === "blocked" ? "Note: page text could not be read." : ""}`,
       output: Output.object({ schema: ResultSchema }),
-      providerOptions: {
-        openai: {
-          forceReasoning: true,
-          reasoningEffort: "low",
-          reasoningSummary: "auto",
-          store: false,
-          include: ["reasoning.encrypted_content"],
-        },
-      },
+      // Reasoning options only apply to the gateway model; a plain OpenAI
+      // key with e.g. gpt-4o-mini does not accept them.
+      ...(customKey
+        ? {}
+        : {
+            providerOptions: {
+              openai: {
+                forceReasoning: true,
+                reasoningEffort: "low",
+                reasoningSummary: "auto",
+                store: false,
+                include: ["reasoning.encrypted_content"],
+              },
+            },
+          }),
     });
 
     return await result.output;
