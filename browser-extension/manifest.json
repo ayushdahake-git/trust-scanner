@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "BS Meter - Review Scanner",
+  "version": "1.0.0",
+  "description": "Analyze customer reviews currently loaded on Amazon.in and Flipkart product pages.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["http://localhost:8080/*", "http://127.0.0.1:8080/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Analyze product reviews",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://localhost:8080/*", "http://127.0.0.1:8080/*"],
+      "js": ["app-bridge.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

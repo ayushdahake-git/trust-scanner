@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: trustscan
+      POSTGRES_USER: trustscan
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-development-only}
+    ports:
+      - "5432:5432"
+    volumes:
+      - trustscan-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trustscan -d trustscan"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  trustscan-postgres:
+
